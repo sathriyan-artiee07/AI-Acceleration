@@ -12,22 +12,67 @@ st.title("Grocery Budget Planner")
 
 choice = st.selectbox(
     "Choose an option",
-    ["Dashboard", "Add Grocery", "View Groceries", "Remove Grocery", "Set Budget"]
+    [
+        "Dashboard",
+        "Add Grocery",
+        "View Groceries",
+        "Remove Grocery",
+        "Set Budget"
+    ]
 )
 
-# Dashboard
+
 if choice == "Dashboard":
 
     st.header("Dashboard")
 
-    total = grocery.total_amount()
-    amount = budget.get_budget()
+    categories = budget.get_category_status()
 
-    st.write("Total Expenses: ₹", total)
-    st.write("Total Budget: ₹", amount)
-    st.write("Remaining Balance: ₹", amount - total)
+    if categories:
 
-# Add Grocery
+        total_budget = 0
+        total_expenses = 0
+
+        for row in categories:
+            total_budget += float(row["budget_amount"])
+            total_expenses += float(row["spent"])
+
+        st.metric("Total Budget", f"₹{total_budget:.2f}")
+        st.metric("Total Expenses", f"₹{total_expenses:.2f}")
+        st.metric(
+            "Remaining Balance",
+            f"₹{total_budget - total_expenses:.2f}"
+        )
+
+        st.divider()
+        st.subheader("Category-wise Budget")
+
+        for row in categories:
+
+            category = row["category"]
+            limit = float(row["budget_amount"])
+            spent = float(row["spent"])
+            remaining = limit - spent
+
+            st.write(f"### {category}")
+
+            st.write(f"Budget: ₹{limit:.2f}")
+            st.write(f"Spent: ₹{spent:.2f}")
+            st.write(f"Remaining: ₹{remaining:.2f}")
+
+            if spent > limit:
+                st.error(
+                    f"Budget exceeded by ₹{spent - limit:.2f}!"
+                )
+            else:
+                st.success("Within budget!")
+
+            st.divider()
+
+    else:
+        st.info("Set your category budgets to view the dashboard.")
+
+
 elif choice == "Add Grocery":
 
     st.header("Add Grocery")
@@ -40,12 +85,24 @@ elif choice == "Add Grocery":
 
     if st.button("Add"):
 
-        item = GroceryItem(name, category, quantity, unit, price)
-        grocery.add(item)
+        if name.strip() and category.strip() and unit.strip() and quantity > 0:
 
-        st.success("Grocery added successfully!")
+            item = GroceryItem(
+                name,
+                category,
+                quantity,
+                unit,
+                price
+            )
 
-# View Groceries
+            grocery.add(item)
+
+            st.success("Grocery added successfully!")
+
+        else:
+            st.warning("Please enter valid grocery details.")
+
+
 elif choice == "View Groceries":
 
     st.header("Grocery List")
@@ -55,9 +112,9 @@ elif choice == "View Groceries":
     if items:
         st.dataframe(items)
     else:
-        st.write("No groceries found.")
+        st.info("No groceries found.")
 
-# Remove Grocery
+
 elif choice == "Remove Grocery":
 
     st.header("Remove Grocery")
@@ -65,16 +122,34 @@ elif choice == "Remove Grocery":
     name = st.text_input("Enter grocery name")
 
     if st.button("Remove"):
-        grocery.remove(name)
-        st.success("Grocery removed!")
 
-# Set Budget
+        if name.strip():
+            grocery.remove(name)
+            st.success("Grocery removed successfully!")
+        else:
+            st.warning("Enter a grocery name.")
+
+
 elif choice == "Set Budget":
 
-    st.header("Set Budget")
+    st.header("Set Category-wise Budget")
 
-    amount = st.number_input("Enter budget", min_value=0.0)
+    category = st.text_input("Enter Category")
 
-    if st.button("Save"):
-        budget.set_budget(amount)
-        st.success("Budget saved successfully!")
+    amount = st.number_input(
+        "Enter Budget Amount",
+        min_value=0.0
+    )
+
+    if st.button("Save Budget"):
+
+        if category.strip() and amount > 0:
+
+            budget.set_budget(category.strip(), amount)
+
+            st.success(
+                f"Budget for {category} saved successfully!"
+            )
+
+        else:
+            st.warning("Enter a valid category and budget amount.")

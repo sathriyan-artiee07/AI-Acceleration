@@ -1,53 +1,72 @@
 
 from db_connection import get_connection
 
+
 class Budgetplanner:
-    def set_budget(self, amount):
+
+    def set_budget(self, category, amount):
         conn = get_connection()
+
         if conn:
             cursor = conn.cursor()
-            cursor.execute("SELECT id FROM budget LIMIT 1")
-            result = cursor.fetchone()
-            if result:
-                cursor.execute(
-                    "UPDATE budget SET budget_amount = %s WHERE id = %s",
-                    (amount, result[0])
-                )
-            else:
-                cursor.execute(
-                    "INSERT INTO budget (budget_amount) VALUES (%s)",
-                    (amount,)
-                )
+
+            cursor.execute(
+                """
+                INSERT INTO category_budgets (category, budget_amount)
+                VALUES (%s, %s)
+                ON DUPLICATE KEY UPDATE budget_amount = %s
+                """,
+                (category, amount, amount)
+            )
+
             conn.commit()
-            print("Budget saved successfully!")
             cursor.close()
             conn.close()
+
     def get_budget(self):
         conn = get_connection()
+
         if conn:
-            cursor = conn.cursor()
+            cursor = conn.cursor(dictionary=True)
+
             cursor.execute(
-                "SELECT budget_amount FROM budget ORDER BY id LIMIT 1"
+                "SELECT * FROM category_budgets ORDER BY category"
             )
-            result = cursor.fetchone()
+
+            result = cursor.fetchall()
+
             cursor.close()
             conn.close()
-            if result:
-                return float(result[0])
-        return 0
-    def check_budget(self, total_amount):
-        current_budget = self.get_budget()
-        print("Your budget:", current_budget)
-        print("Total expenses:", total_amount)
-        if total_amount <= current_budget:
-            print("You are within your budget!")
-            print(
-                "Remaining balance:",
-                current_budget - total_amount
+
+            return result
+
+        return []
+
+    def get_category_status(self):
+        conn = get_connection()
+
+        if conn:
+            cursor = conn.cursor(dictionary=True)
+
+            cursor.execute(
+                """
+                SELECT
+                    cb.category,
+                    cb.budget_amount,
+                    COALESCE(SUM(gi.total_price), 0) AS spent
+                FROM category_budgets cb
+                LEFT JOIN grocery_items gi
+                    ON LOWER(cb.category) = LOWER(gi.category)
+                GROUP BY cb.id, cb.category, cb.budget_amount
+                ORDER BY cb.category
+                """
             )
-        else:
-            print("Budget exceeded!")
-            print(
-                "Extra amount:",
-                total_amount - current_budget
-            )
+
+            result = cursor.fetchall()
+
+            cursor.close()
+            conn.close()
+
+            return result
+
+        return []
